@@ -238,6 +238,7 @@ const PORTRAIT_SRC = 'data:image/webp;base64,UklGRgyTAABXRUJQVlA4WAoAAAAQAAAAzwI
 let portraitImg = null;
 let portraitIsPhoto = false;
 let portraitIsText = false;
+let textArt = null;
 let customFace = false;
 
 function loadImage(src){
@@ -1039,6 +1040,55 @@ function loadImageTimeout(src, ms){
 }
 
 // 统一转成一张 ≤1100px 的 canvas：HEIC 走 createImageBitmap，超大图先缩
+let heifPromise = null;
+function loadHeif(){
+  if (window.libheif) return Promise.resolve(window.libheif);
+  if (heifPromise) return heifPromise;
+  heifPromise = new Promise((resolve, reject) => {
+    const srcs = [
+      'libheif.js',
+      'https://cdn.jsdelivr.net/npm/libheif-js@1.18.2/libheif-wasm/libheif-bundle.js',
+    ];
+    const tryLoad = i => {
+      if (i >= srcs.length) { reject(new Error('heif-lib')); return; }
+      const s = document.createElement('script');
+      s.src = srcs[i];
+      s.onload = () => window.libheif ? resolve(window.libheif) : tryLoad(i + 1);
+      s.onerror = () => tryLoad(i + 1);
+      document.head.appendChild(s);
+    };
+    tryLoad(0);
+  });
+  return heifPromise;
+}
+
+async function decodeHeic(file){
+  let lib = await loadHeif();
+  if (typeof lib === 'function') lib = await lib();
+  if (lib && lib.default && !lib.HeifDecoder) lib = lib.default;
+  const Dec = lib.HeifDecoder;
+  if (!Dec) throw new Error('no-decoder');
+  const buf = new Uint8Array(await file.arrayBuffer());
+  const dec = new Dec();
+  const imgs = dec.decode(buf);
+  if (!imgs || !imgs.length) throw new Error('heic-empty');
+  const img = imgs[0];
+  const w = img.get_width();
+  const h = img.get_height();
+  if (!w || !h) throw new Error('heic-size');
+  const out = await new Promise((resolve, reject) => {
+    try {
+      img.display({ data: new Uint8ClampedArray(w * h * 4), width: w, height: h }, resolve);
+    } catch (e) { reject(e); }
+  });
+  const c = mkCanvas(w, h);
+  const g = c.getContext('2d');
+  const id = g.createImageData(w, h);
+  id.data.set(out && out.data ? out.data : out);
+  g.putImageData(id, 0, 0);
+  return c;
+}
+
 function readAsDataURL(file){
   return new Promise((resolve, reject) => {
     const fr = new FileReader();
@@ -1087,6 +1137,13 @@ async function fileToCanvas(file){
       paint = (g, dw, dh) => g.drawImage(img, 0, 0, dw, dh);
     } catch (e) {}
   }
+  // 4) HEIC / HEIF：浏览器解不了，用 libheif 兜底
+  if (!paint){
+    const hc = await decodeHeic(file);
+    w = hc.width;
+    h = hc.height;
+    paint = (g, dw, dh) => g.drawImage(hc, 0, 0, dw, dh);
+  }
   if (!w || !h) throw new Error('empty');
   const max = 1100;
   const scale = Math.min(1, max / Math.max(w, h));
@@ -1106,13 +1163,14 @@ async function applyPhoto(file){
   try {
     canvas = await fileToCanvas(file);
   } catch (e) {
-    toast('这张图解不了（iPhone 的 HEIC 常见）· 换成 JPG 或先截个图');
+    toast('解不了：' + ((e && e.message) || '未知') + ' · 可换 JPG 或截图');
     return;
   }
   const sp = photoMedallion(canvas);
   portraitImg = canvas;
   portraitIsPhoto = true;
   portraitIsText = false;
+  textArt = null;
   try {
     buildPortrait();
   } catch (e) {
@@ -1184,6 +1242,7 @@ function applyText(text){
   portraitImg = c;
   portraitIsPhoto = false;
   portraitIsText = true;
+  textArt = c;
   try {
     buildPortrait();
   } catch (e) {
@@ -1201,6 +1260,7 @@ function resetLook(){
   portraitImg = defaultPortraitImg;
   portraitIsPhoto = false;
   portraitIsText = false;
+  textArt = null;
   faceIdle = babyIdle;
   faceLaugh = babyLaugh;
   customFace = false;
@@ -1706,6 +1766,13 @@ function drawTree(dt, shX, shY){
   const faceA = smoothstep(.74, 1, m);
   const PS = st.portraitSize;
   const PCY = st.portraitCy;
+
+  if (textArt && st.morph < .999){
+    const sz = PS;
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.globalAlpha = .55 * (1 - st.morph) * st.portraitFade;
+    ctx.drawImage(textArt, st.cx - sz / 2 + shX, PCY - sz / 2 + shY, sz, sz);
+  }
 
   babies.length = 0;
   ctx.globalCompositeOperation = 'lighter';
