@@ -1239,16 +1239,33 @@ function makeTextPortrait(text){
     g.fillText(lines[i], S / 2, y);
     g.strokeText(lines[i], S / 2, y);
   }
-  return c;
+
+  // 霓虹描边层：让字的轮廓是矢量级清晰，粒子负责内部的“光点”
+  const oc = mkCanvas(S, S);
+  const og = oc.getContext('2d');
+  og.font = font(fs);
+  og.textAlign = 'center';
+  og.textBaseline = 'middle';
+  og.strokeStyle = '#ffe9ad';
+  og.lineWidth = Math.max(2, fs * .022);
+  og.shadowColor = 'rgba(255,180,70,.95)';
+  og.shadowBlur = Math.max(10, fs * .06);
+  for (let i = 0; i < lines.length; i++){
+    const y = S / 2 + (i - (lines.length - 1) / 2) * lh;
+    og.strokeText(lines[i], S / 2, y);
+  }
+
+  return { fill: c, outline: oc };
 }
 
 function applyText(text){
-  const c = makeTextPortrait(text);
-  if (!c) { toast('先写点什么吧'); return; }
+  const art = makeTextPortrait(text);
+  if (!art) { toast('先写点什么吧'); return; }
+  const c = art.fill;
   portraitImg = c;
   portraitIsPhoto = false;
   portraitIsText = true;
-  textArt = c;
+  textArt = art.outline;
   try {
     buildPortrait();
   } catch (e) {
@@ -1774,6 +1791,12 @@ function drawTree(dt, shX, shY){
   const faceA = smoothstep(.74, 1, m);
   const PS = st.portraitSize;
   const PCY = st.portraitCy;
+
+  if (textArt && m < .999){
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.globalAlpha = clamp((1 - m) * st.portraitFade, 0, 1) * .9;
+    ctx.drawImage(textArt, st.cx - PS / 2 + shX, PCY - PS / 2 + shY, PS, PS);
+  }
 
   babies.length = 0;
   ctx.globalCompositeOperation = 'lighter';
