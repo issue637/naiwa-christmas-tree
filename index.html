@@ -214,10 +214,10 @@ const st = {
   rot: 0, tilt: -0.13, tiltT: -0.13, zoom: 0.74, zoomT: 1,
   laugh: 0, laughStart: -99, shake: 0, flash: 0,
   auto: true, loop: false, muted: false, audioReady: false,
-  nextAuto: 5.5, nextLoop: 0,
+  nextAuto: 8.5, nextLoop: 0,
   cx: 0, cy: 0, treeH: 520, treeR: 185, fov: 1500,
   drag: null, moved: 0,
-  treeAt: 2.7, morphDur: 2.7, morph: 0, morphDone: false,
+  treeAt: 2.7, morphDur: 3.0, morph: 0, morphDone: false, ignited: false,
   portraitAt: 0, portraitFade: 0, portraitScatter: 40,
   portraitSize: 500, portraitCy: 450,
   mx: 0, my: 0, px: 0, py: 0,
@@ -228,6 +228,7 @@ const tree = [];
 const babies = [];
 const glyphs = [];
 const rings = [];
+const motes = [];
 const snowBack = [];
 const snowFront = [];
 const skyStars = [];
@@ -995,7 +996,10 @@ function buildPortrait(){
     p.sx = rnd(-1, 1);
     p.sy = rnd(-1, 1);
     p.arc = rnd(-1, 1) * (60 + Math.random() * 130);
-    p.k0 = clamp((.5 - p.py) * 1.05, 0, .52) + Math.random() * .05;
+    const nx = Math.sin(p.px * 7.3 + p.py * 4.1) + Math.sin(p.px * 13.7 - p.py * 9.3) * .55;
+    p.k0 = clamp(.46 - p.py * .58 + nx * .13, 0, .56) + Math.random() * .04;
+    p.sw = (Math.random() < .72 ? 1 : -1) * rnd(.18, .95);
+    p.burst = rnd(.35, 1.35);
     const lift = isPhoto
       ? v => v * .94
       : v => clamp(128 + (v - 128) * 1.12 + 10, 0, 255);
@@ -1156,6 +1160,7 @@ function spawnGlyphs(){
 let bannerAnim = null;
 function showBanner(){
   bannerEl.textContent = pick(['哈哈哈哈哈', '啊哈哈哈哈哈', '哈哈哈哈哈哈', '奶蛙狂笑', '嘎嘎嘎嘎嘎', '哈哈哈哈嗝']);
+  if (bannerAnim && bannerAnim.playState === 'running' && bannerAnim.currentTime < 850) return;
   if (bannerAnim) { try { bannerAnim.cancel(); } catch (e) {} }
   bannerAnim = bannerEl.animate([
     { opacity: 0, transform: 'translate(-50%,-50%) scale(.35) rotate(-11deg)', offset: 0 },
@@ -1242,13 +1247,13 @@ function drawSnow(list, dt, alphaMul){
   }
 }
 
-function drawPortraitDot(p, X, Y, k){
+function drawPortraitDot(p, X, Y, k, scl){
   const a0 = (1 - k) * st.portraitFade;
   if (a0 <= .012 || !p.pspr) return;
   const shimmer = .78 + .22 * Math.sin(st.t * 2.1 + p.ph * 1.6);
   const a = p.pa * shimmer * a0;
   if (a < .012) return;
-  const s = p.psize * 5.0 * (st.portraitSize / 495) * (1 + .12 * Math.sin(st.t * 1.3 + p.ph));
+  const s = p.psize * 5.0 * (st.portraitSize / 495) * (1 + .12 * Math.sin(st.t * 1.3 + p.ph)) * (scl || 1);
   const s2 = s * 1.95;
   ctx.globalAlpha = clamp(a * .38, 0, 1);
   ctx.drawImage(p.pspr, X - s2 / 2, Y - s2 / 2, s2, s2);
@@ -1256,12 +1261,12 @@ function drawPortraitDot(p, X, Y, k){
   ctx.drawImage(p.pspr, X - s / 2, Y - s / 2, s, s);
 }
 
-function drawTreeDot(p, X, Y, per, zoom, k){
+function drawTreeDot(p, X, Y, per, zoom, k, scl){
   if (k <= .004) return;
   const depth = clamp(.55 + .5 * per, .5, 1.25);
   if (p.kind === 1){
     const pulse = Math.pow(.5 + .5 * Math.sin(st.t * p.tw * 1.7 + p.ph), 3);
-    const s = p.size * per * zoom * (1.1 + .9 * pulse) * (1 + .6 * st.laugh * pulse);
+    const s = p.size * per * zoom * (1.1 + .9 * pulse) * (1 + .6 * st.laugh * pulse) * (scl || 1);
     ctx.globalAlpha = clamp(p.alpha * (.18 + .82 * pulse) * depth * k, 0, 1);
     ctx.drawImage(sparkSprite, X - s / 2, Y - s / 2, s, s);
   } else {
@@ -1272,7 +1277,7 @@ function drawTreeDot(p, X, Y, per, zoom, k){
     if (du < .075) sweep = (1 - du / .075) * 1.7;
     const a = p.alpha * tw * wave * depth * 1.5 * k * (1 + sweep + st.audioSm * 1.1);
     if (a < .012) return;
-    const s = p.size * per * zoom * 4.4 * (1 + .22 * st.laugh * Math.sin(st.t * 17 + p.ph));
+    const s = p.size * per * zoom * 4.4 * (1 + .22 * st.laugh * Math.sin(st.t * 17 + p.ph)) * (scl || 1);
     ctx.globalAlpha = clamp(a, 0, 1);
     ctx.drawImage(p.spr, X - s / 2, Y - s / 2, s, s);
   }
@@ -1329,16 +1334,34 @@ function drawTree(dt, shX, shY){
 
     const PX = st.cx + p.px * PS + p.sx * st.portraitScatter + shX;
     const PY = PCY + p.py * PS + p.sy * st.portraitScatter + shY;
-    const arc = Math.sin(Math.PI * k) * p.arc;
-    const X = PX + (TX - PX) * k + arc * .7;
-    const Y = PY + (TY - PY) * k - arc * .35;
+    const s = Math.sin(Math.PI * k);
+    let X = PX + (TX - PX) * k;
+    let Y = PY + (TY - PY) * k;
 
-    drawPortraitDot(p, X, Y, k);
+    if (s > .001){
+      // 绕着画像中心打旋
+      const dx = X - st.cx, dy = Y - PCY;
+      const ang = p.sw * s * 1.7;
+      const ca = Math.cos(ang), sa = Math.sin(ang);
+      X = st.cx + dx * ca - dy * sa;
+      Y = PCY + dx * sa + dy * ca;
+      // 先向外炸开一点，再收回
+      const burst = 1 + .22 * s * p.burst;
+      X = st.cx + (X - st.cx) * burst + p.arc * s * .55;
+      Y = PCY + (Y - PCY) * burst - p.arc * s * .22;
+    }
+
+    const scl = 1 + .55 * s;
+    drawPortraitDot(p, X, Y, k, scl);
 
     if (p.kind === 2){
       if (faceA > .02 && k > .55) babies.push({ X, Y, per, p, a: faceA * k });
     } else {
-      drawTreeDot(p, X, Y, per, zoom, k);
+      drawTreeDot(p, X, Y, per, zoom, k, scl);
+    }
+
+    if (s > .08 && k > .04 && motes.length < 240 && Math.random() < .0045){
+      spawnMote(X + rnd(-8, 8), Y + rnd(-8, 8), rnd(-45, 45), rnd(-55, 25), rnd(4, 9), Math.random() < .55 ? '#ffe9a8' : '#fff6dc');
     }
   }
 
@@ -1397,6 +1420,29 @@ function drawTree(dt, shX, shY){
     ctx.globalAlpha = .9 * starA;
     ctx.drawImage(glowSprite('#fff3c4'), sx - coreS / 2, sy - coreS / 2, coreS, coreS);
     ctx.restore();
+  }
+}
+
+function spawnMote(x, y, vx, vy, size, color){
+  if (motes.length > 300) return;
+  motes.push({ x, y, vx, vy, size, color, life: 0, max: rnd(.45, 1.05), spr: glowSprite(color) });
+}
+
+function drawMotes(dt){
+  if (!motes.length) return;
+  ctx.globalCompositeOperation = 'lighter';
+  for (let i = motes.length - 1; i >= 0; i--){
+    const o = motes[i];
+    o.life += dt;
+    if (o.life > o.max){ motes.splice(i, 1); continue; }
+    o.x += o.vx * dt;
+    o.y += o.vy * dt;
+    o.vx *= (1 - 1.7 * dt);
+    o.vy *= (1 - 1.7 * dt);
+    const k = 1 - o.life / o.max;
+    const s = o.size * (.55 + .85 * k);
+    ctx.globalAlpha = k * .85;
+    ctx.drawImage(o.spr, o.x - s / 2, o.y - s / 2, s, s);
   }
 }
 
@@ -1472,6 +1518,12 @@ function render(dt){
   const sw = st.t % 6;
   st.sweepU = sw < 1.5 ? -0.25 + (sw / 1.5) * 1.5 : -1;
 
+  if (st.morph > .002 && !st.ignited){
+    st.ignited = true;
+    st.flash = Math.max(st.flash, .16);
+    spawnRing(st.cx, st.portraitCy, st.portraitSize * .16, st.portraitSize * .66, 'rgba(255,226,170,1)', .85);
+  }
+
   if (st.morph >= .999 && !st.morphDone){
     st.morphDone = true;
     st.flash = .34;
@@ -1530,6 +1582,7 @@ function render(dt){
   ctx.drawImage(haloSprite, st.cx - gw / 2 + shX, gy - gw * .36 + shY, gw, gw * .76);
 
   drawTree(dt, shX, shY);
+  drawMotes(dt);
   drawRings(dt);
   drawGlyphs(dt);
   drawSnow(snowFront, dt, 1);
@@ -1597,7 +1650,9 @@ function replayIntro(){
   st.zoomT = 1;
   st.nextAuto = st.t + 999;
   st.morphDone = false;
+  st.ignited = false;
   st.sweepU = -1;
+  motes.length = 0;
   st.audioSm = 0;
   glyphs.length = 0;
   rings.length = 0;
@@ -1647,6 +1702,7 @@ function bindPointer(){
         st.treeAt = st.t - st.morphDur;
         st.morph = 1;
         st.morphDone = true;
+        st.ignited = true;
         st.nextAuto = st.t + rnd(5, 8);
       } else {
         triggerLaugh();
