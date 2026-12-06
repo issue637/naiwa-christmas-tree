@@ -1220,9 +1220,9 @@ function makeTextPortrait(text){
   g.lineJoin = 'round';
 
   const grad = g.createLinearGradient(0, S * .26, 0, S * .76);
-  grad.addColorStop(0, '#fff8da');
-  grad.addColorStop(.42, '#ffd166');
-  grad.addColorStop(1, '#ffb020');
+  grad.addColorStop(0, '#ffd979');
+  grad.addColorStop(.5, '#ffb020');
+  grad.addColorStop(1, '#ff7a2e');
   g.fillStyle = grad;
   g.strokeStyle = grad;
   g.lineWidth = Math.max(3, fs * .055);
@@ -1364,7 +1364,7 @@ function buildPortrait(){
     const lum = (.299 * c[2] + .587 * c[3] + .114 * c[4]) / 255;
     const nl = norm(lum);
     if (portraitIsText){
-      p.pa = clamp(lum * 1.5 + .35, .60, 1);
+      p.pa = clamp(lum * 1.1 + .22, .42, .85);
     } else if (inkMode){
       p.pa = clamp((1 - nl) * 1.35, 0, .95);
     } else if (isPhoto){
@@ -1719,7 +1719,7 @@ function drawPortraitDot(p, X, Y, k, scl, asm){
   const shimmer = .78 + .22 * Math.sin(st.t * 2.1 + p.ph * 1.6);
   const a = p.pa * shimmer * a0;
   if (a < .012) return;
-  const s = p.psize * (portraitIsText ? 7.4 : (portraitIsPhoto ? 7.0 : 5.0)) * (st.portraitSize / 495) * (1 + .12 * Math.sin(st.t * 1.3 + p.ph)) * (scl || 1);
+  const s = p.psize * (portraitIsText ? 5.0 : (portraitIsPhoto ? 7.0 : 5.0)) * (st.portraitSize / 495) * (1 + .12 * Math.sin(st.t * 1.3 + p.ph)) * (scl || 1);
   if (!portraitIsText && !portraitIsPhoto){
     const s2 = s * 1.95;
     ctx.globalAlpha = clamp(a * .38, 0, 1);
