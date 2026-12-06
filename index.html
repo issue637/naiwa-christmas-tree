@@ -111,6 +111,38 @@
     58%{opacity:1;transform:translate(-50%,-50%) scale(1.02) rotate(-4deg)}
     100%{opacity:0;transform:translate(-50%,-64%) scale(1) rotate(-4deg)}
   }
+  .sheet-mask{position:fixed;inset:0;z-index:20;background:rgba(2,6,14,.55);backdrop-filter:blur(3px);
+    opacity:0;pointer-events:none;transition:opacity .25s}
+  .sheet-mask.show{opacity:1;pointer-events:auto}
+  .sheet{position:fixed;left:50%;bottom:0;z-index:21;width:min(520px,100%);transform:translate(-50%,108%);
+    background:linear-gradient(180deg,rgba(16,25,42,.97),rgba(7,11,20,.99));
+    border:1px solid rgba(160,200,255,.16);border-bottom:none;border-radius:22px 22px 0 0;
+    padding:16px 18px calc(18px + env(safe-area-inset-bottom));
+    box-shadow:0 -22px 70px rgba(0,0,0,.55);transition:transform .34s cubic-bezier(.2,.9,.3,1)}
+  .sheet.show{transform:translate(-50%,0)}
+  .sheet h3{margin:0 0 6px;font-size:13px;font-weight:700;letter-spacing:.22em;color:#ffe6b0;
+    display:flex;align-items:center;justify-content:space-between}
+  .sheet h3 button{background:none;border:0;color:rgba(210,228,255,.6);font-size:15px;cursor:pointer;padding:4px 6px}
+  .sheet-row{display:flex;align-items:center;gap:12px;margin:15px 0}
+  .sheet-row label{flex:0 0 62px;font-size:11px;letter-spacing:.1em;color:rgba(200,220,245,.5)}
+  .swatches{display:flex;gap:11px}
+  .swatch{width:26px;height:26px;border-radius:50%;border:2px solid transparent;cursor:pointer;padding:0;
+    box-shadow:0 0 0 1px rgba(255,255,255,.12)}
+  .swatch.on{border-color:#fff;box-shadow:0 0 14px currentColor}
+  .seg{display:flex;border:1px solid rgba(160,200,255,.18);border-radius:999px;overflow:hidden}
+  .seg button{background:none;border:0;color:#cfe2ff;font-family:inherit;font-size:12px;padding:7px 15px;cursor:pointer}
+  .seg button.on{background:linear-gradient(135deg,#ffe08a,#ffc444);color:#241705;font-weight:800}
+  .textrow{display:flex;gap:8px;flex:1;min-width:0}
+  .textrow input{flex:1;min-width:0;background:rgba(255,255,255,.06);border:1px solid rgba(160,200,255,.16);
+    border-radius:10px;color:#fff;padding:9px 12px;font-size:13px;font-family:inherit;outline:none}
+  .textrow input:focus{border-color:rgba(255,209,102,.55)}
+  .textrow button{background:linear-gradient(135deg,#ff8a5c,#ff4d6d);border:0;border-radius:10px;color:#fff;
+    font-family:inherit;font-size:12px;font-weight:700;padding:0 14px;cursor:pointer}
+  .acts{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-top:18px}
+  .wide{background:rgba(255,255,255,.07);border:1px solid rgba(160,200,255,.18);border-radius:12px;
+    color:#e9f2ff;font-family:inherit;font-size:12px;padding:11px 6px;cursor:pointer}
+  .wide:hover{border-color:rgba(255,209,102,.5)}
+  .wide.ghost{background:transparent;color:rgba(200,218,245,.7)}
   body.boom .scan{animation:boomScan .6s ease-out}
   body.boom .title h1{animation:titleFlash .6s ease-out}
   @keyframes boomScan{
@@ -158,13 +190,30 @@
   <button class="btn primary" id="btnLaugh">🐸 让奶蛙狂笑</button>
   <button class="btn on" id="btnAuto">自动狂笑</button>
   <button class="btn" id="btnLoop">循环狂笑</button>
-  <button class="btn icon" id="btnFace" title="换成你的照片">📷</button>
+  <button class="btn icon" id="btnGear" title="自定义">⚙️</button>
   <button class="btn icon" id="btnReplay" title="重播开场 (R)">↻</button>
   <button class="btn icon" id="btnMute" title="静音 (M)">🔊</button>
 </div>
 
 <div class="hint">拖动旋转 · 滚轮缩放 · R 重播<br>点击 = 狂笑 · 📷 / 拖照片换脸</div>
 <div class="credit">原版笑声：奶蛙 Milky Frog<br>仅供玩梗 · 请勿商用</div>
+<div class="sheet-mask" id="sheetMask"></div>
+<div class="sheet" id="sheet">
+  <h3>自定义<button id="sheetClose" aria-label="关闭">✕</button></h3>
+  <div class="sheet-row"><label>配色</label><div class="swatches" id="swatches"></div></div>
+  <div class="sheet-row"><label>粒子数量</label><div class="seg" id="segQuality">
+    <button data-q="0">少</button><button data-q="1" class="on">中</button><button data-q="2">多</button>
+  </div></div>
+  <div class="sheet-row"><label>文字画像</label><div class="textrow">
+    <input id="textInput" maxlength="12" placeholder="圣诞快乐 / 你的名字" autocomplete="off">
+    <button id="textApply">生成</button>
+  </div></div>
+  <div class="acts">
+    <button class="wide" id="btnPhoto2">📷 用照片</button>
+    <button class="wide" id="btnExport">⬇ 保存画面</button>
+    <button class="wide ghost" id="btnReset">↺ 恢复默认</button>
+  </div>
+</div>
 <input type="file" id="facePick" accept="image/*" hidden>
 <div class="toast" id="toast"></div>
 
@@ -230,6 +279,7 @@ const st = {
   treeAt: 2.9, assembleAt: 0, morphDur: 3.0, morph: 0, morphDone: false, ignited: false,
   portraitAt: 0, portraitFade: 0, portraitScatter: 40,
   portraitSize: 500, portraitCy: 450,
+  quality: 1,
   mx: 0, my: 0, px: 0, py: 0,
   audio: 0, audioSm: 0, sweepU: -1,
 };
@@ -246,6 +296,16 @@ const skyStars = [];
 const PAL = ['#ffd166', '#fff4d6', '#ffe14d', '#ff6b6b', '#5ce6a8', '#ffb3d9'];
 
 /* ============ sprites ============ */
+const PALETTES = [
+  { name: '经典金', main: '#ffd166', cream: '#fff1c9', hi: '#ffdf3d', a: '#ff6b6b', b: '#5ce6a8', c: '#ffb3d9', spark: '#fff4d6', warm: '#ffb347' },
+  { name: '薄荷', main: '#5ff0c0', cream: '#d9fff3', hi: '#2fd6a6', a: '#ff7a9c', b: '#9fe6ff', c: '#c7a6ff', spark: '#eafff8', warm: '#2fd6a6' },
+  { name: '冰蓝', main: '#8fd8ff', cream: '#e6f7ff', hi: '#5ec8ff', a: '#b48cff', b: '#7dffd8', c: '#ff9ed6', spark: '#f0fbff', warm: '#7ec8ff' },
+  { name: '樱粉', main: '#ff9ecb', cream: '#ffe3f1', hi: '#ff6fae', a: '#ffd166', b: '#a0e8ff', c: '#c6a8ff', spark: '#fff0f7', warm: '#ff8fc0' },
+  { name: '熔岩', main: '#ffb347', cream: '#ffe9c4', hi: '#ff7a2e', a: '#ff4d4d', b: '#ffd166', c: '#ff9e2e', spark: '#fff2d8', warm: '#ff8a3c' },
+];
+let palIdx = 0;
+const toneSprite = (tone) => dotSprite(PALETTES[palIdx][tone] || '#ffd166');
+
 const dotCache = new Map();
 function dotSprite(color, size = 64){
   const key = 'd' + color;
@@ -741,7 +801,8 @@ function makeP(o){
     alpha: o.alpha,
     ph: rnd(0, TAU),
     tw: rnd(.8, 2.6),
-    spr: o.col ? dotSprite(o.col) : null,
+    tone: o.tone || null,
+    spr: o.tone ? toneSprite(o.tone) : (o.col ? dotSprite(o.col) : null),
     ox: 0, oy: 0, ovx: 0, ovy: 0,
     delay: rnd(0, .45),
   };
@@ -749,7 +810,7 @@ function makeP(o){
 
 function buildTree(){
   tree.length = 0;
-  const K = clamp(W / 1440, .7, 1.3);
+  const K = clamp(W / 1440, .7, 1.3) * [.62, 1, 1.45][st.quality];
   const TIERS = 6;
 
   // 1. 内部微光：让锥体有体积
@@ -762,7 +823,7 @@ function buildTree(){
       rr: rnd(0, .5),
       size: rnd(1.2, 2.4),
       alpha: rnd(.04, .13),
-      col: Math.random() < .45 ? '#5ce6a8' : Math.random() < .6 ? '#ffb347' : '#ffd166',
+      tone: Math.random() < .45 ? 'b' : Math.random() < .6 ? 'warm' : 'main',
     }));
   }
 
@@ -777,7 +838,7 @@ function buildTree(){
       rr: .15 + .82 * Math.pow(Math.random(), .45),
       size: rnd(1.1, 2.4),
       alpha: rnd(.18, .42),
-      col: c < .48 ? '#ffd166' : c < .70 ? '#ffe9a8' : c < .86 ? '#5ce6a8' : c < .95 ? '#ff6b6b' : '#ffdf3d',
+      tone: c < .48 ? 'main' : c < .70 ? 'cream' : c < .86 ? 'b' : c < .95 ? 'a' : 'hi',
     }));
   }
 
@@ -800,9 +861,9 @@ function buildTree(){
           rr: .12 + .88 * t,
           size: tip ? rnd(2.0, 3.6) : rnd(1.2, 2.2),
           alpha: tip ? rnd(.55, .95) : rnd(.24, .52),
-          col: tip
-            ? (Math.random() < .45 ? '#5ce6a8' : Math.random() < .8 ? '#ff6b6b' : '#fff1c9')
-            : (Math.random() < .62 ? '#ffd166' : '#ffe9a8'),
+          tone: tip
+            ? (Math.random() < .45 ? 'b' : Math.random() < .8 ? 'a' : 'cream')
+            : (Math.random() < .62 ? 'main' : 'cream'),
         }));
       }
     }
@@ -820,7 +881,7 @@ function buildTree(){
         rr: rnd(1.0, 1.035),
         size: rnd(1.8, 3.2),
         alpha: rnd(.6, .95),
-        col: (i % 5 === 0) ? '#5ce6a8' : Math.random() < .62 ? '#ffd166' : Math.random() < .8 ? '#fff6dc' : '#ff6b6b',
+        tone: (i % 5 === 0) ? 'b' : Math.random() < .62 ? 'main' : Math.random() < .8 ? 'spark' : 'a',
       }));
     }
   }
@@ -835,7 +896,7 @@ function buildTree(){
       rr: rnd(.985, 1.02),
       size: rnd(2.2, 4.2),
       alpha: rnd(.62, 1),
-      col: Math.random() < .72 ? '#ffd166' : '#fff6dc',
+      tone: Math.random() < .72 ? 'main' : 'spark',
     }));
   }
 
@@ -850,7 +911,7 @@ function buildTree(){
         rr: 1.0,
         size: rnd(2.2, 4.2),
         alpha: rnd(.55, .95),
-        col: (i % 17 === 0) ? '#ff6b6b' : (i % 23 === 0) ? '#5ce6a8' : (i % 4 === 0 ? '#fff6dc' : '#ffd166'),
+        tone: (i % 17 === 0) ? 'a' : (i % 23 === 0) ? 'b' : (i % 4 === 0 ? 'spark' : 'main'),
       }));
     }
   }
@@ -865,7 +926,7 @@ function buildTree(){
       rr: rnd(.55, 1.0),
       size: rnd(7, 13),
       alpha: rnd(.5, .95),
-      col: Math.random() < .5 ? '#fff4d6' : '#ffd166',
+      tone: Math.random() < .5 ? 'spark' : 'main',
     }));
   }
 
@@ -880,7 +941,7 @@ function buildTree(){
       rr: rnd(.52, .82),
       size: st.treeH * rnd(.082, .098),
       alpha: .95,
-      col: '#ffd75e',
+      tone: 'main',
     }));
   }
 }
@@ -948,23 +1009,131 @@ function makePortraitArt(S){
   return c;
 }
 
-async function applyPhoto(file){
-  const url = URL.createObjectURL(file);
+function loadImageTimeout(src, ms){
+  return new Promise((resolve, reject) => {
+    const im = new Image();
+    const t = setTimeout(() => reject(new Error('timeout')), ms || 9000);
+    im.onload = () => { clearTimeout(t); resolve(im); };
+    im.onerror = () => { clearTimeout(t); reject(new Error('decode')); };
+    im.src = src;
+  });
+}
+
+// 统一转成一张 ≤1100px 的 canvas：HEIC 走 createImageBitmap，超大图先缩
+async function fileToCanvas(file){
+  let w = 0, h = 0, paint = null;
   try {
-    const img = await loadImage(url);
-    const sp = photoMedallion(img);
-    faceIdle = sp;
-    faceLaugh = sp;
-    portraitImg = img;
-    portraitIsPhoto = true;
-    buildPortrait();
-    replayIntro();
-    toast('照片已上树 · 刷新可换回奶蛙');
-  } catch (e) {
-    toast('这张图读不出来，换一张试试');
-  } finally {
-    setTimeout(() => URL.revokeObjectURL(url), 2000);
+    const bmp = await createImageBitmap(file, { imageOrientation: 'from-image' });
+    w = bmp.width; h = bmp.height;
+    paint = (g, dw, dh) => g.drawImage(bmp, 0, 0, dw, dh);
+  } catch (e) {}
+  if (!paint){
+    const url = URL.createObjectURL(file);
+    try {
+      const img = await loadImageTimeout(url, 9000);
+      w = img.naturalWidth || img.width;
+      h = img.naturalHeight || img.height;
+      paint = (g, dw, dh) => g.drawImage(img, 0, 0, dw, dh);
+    } finally {
+      setTimeout(() => URL.revokeObjectURL(url), 4000);
+    }
   }
+  if (!w || !h) throw new Error('empty');
+  const max = 1100;
+  const scale = Math.min(1, max / Math.max(w, h));
+  const cw = Math.max(1, Math.round(w * scale));
+  const ch = Math.max(1, Math.round(h * scale));
+  const c = mkCanvas(cw, ch);
+  const g = c.getContext('2d');
+  g.imageSmoothingQuality = 'high';
+  paint(g, cw, ch);
+  return c;
+}
+
+async function applyPhoto(file){
+  if (!file) return;
+  toast('正在解析照片…');
+  let canvas = null;
+  try {
+    canvas = await fileToCanvas(file);
+  } catch (e) {
+    toast('这张图解不了（iPhone 的 HEIC 常见）· 换成 JPG 或先截个图');
+    return;
+  }
+  const sp = photoMedallion(canvas);
+  faceIdle = sp;
+  faceLaugh = sp;
+  portraitImg = canvas;
+  portraitIsPhoto = true;
+  buildPortrait();
+  replayIntro();
+  toast('照片已上树 · 设置里可恢复默认');
+}
+
+function makeTextPortrait(text){
+  const S = 720;
+  const clean = String(text || '').trim().slice(0, 12);
+  if (!clean) return null;
+  const lines = clean.length > 6 ? [clean.slice(0, 6), clean.slice(6, 12)] : [clean];
+  const c = mkCanvas(S, S);
+  const g = c.getContext('2d');
+  let fs = lines.length > 1 ? S * .26 : S * .34;
+  const font = s => '900 ' + s + 'px "Microsoft YaHei","PingFang SC","PingFang TC",sans-serif';
+  g.font = font(fs);
+  let maxW = 0;
+  for (let i = 0; i < lines.length; i++) maxW = Math.max(maxW, g.measureText(lines[i]).width);
+  const limit = S * .84;
+  if (maxW > limit){ fs *= limit / maxW; g.font = font(fs); }
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  const grad = g.createLinearGradient(0, S * .3, 0, S * .72);
+  grad.addColorStop(0, '#fff6d0');
+  grad.addColorStop(.45, '#ffd166');
+  grad.addColorStop(1, '#ff7a5c');
+  g.fillStyle = grad;
+  g.shadowColor = 'rgba(255,190,90,.85)';
+  g.shadowBlur = S * .022;
+  const lh = fs * 1.16;
+  for (let i = 0; i < lines.length; i++){
+    g.fillText(lines[i], S / 2, S / 2 + (i - (lines.length - 1) / 2) * lh);
+  }
+  return c;
+}
+
+function applyText(text){
+  const c = makeTextPortrait(text);
+  if (!c) { toast('先写点什么吧'); return; }
+  portraitImg = c;
+  portraitIsPhoto = false;
+  buildPortrait();
+  replayIntro();
+  toast('文字已变成粒子画像');
+}
+
+let defaultPortraitImg = null;
+function resetLook(){
+  portraitImg = defaultPortraitImg;
+  portraitIsPhoto = false;
+  faceIdle = babyIdle;
+  faceLaugh = babyLaugh;
+  buildPortrait();
+  replayIntro();
+  toast('已恢复默认奶蛙');
+}
+
+function exportShot(){
+  try {
+    cvs.toBlob(blob => {
+      if (!blob) { toast('导出失败，换台设备试试'); return; }
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = '奶蛙圣诞树.png';
+      document.body.appendChild(a);
+      a.click();
+      setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 2000);
+      toast('已保存 · 微信里请长按图片保存');
+    }, 'image/png');
+  } catch (e) { toast('这个浏览器不支持导出'); }
 }
 
 /* ============ 奶蛙画像采样 ============ */
@@ -1793,6 +1962,61 @@ function replayIntro(){
   toast('重播开场');
 }
 
+function bindSheet(){
+  const sheet = document.getElementById('sheet');
+  const mask = document.getElementById('sheetMask');
+  const openSheet = () => { sheet.classList.add('show'); mask.classList.add('show'); };
+  const closeSheet = () => { sheet.classList.remove('show'); mask.classList.remove('show'); };
+  document.getElementById('btnGear').addEventListener('click', openSheet);
+  document.getElementById('sheetClose').addEventListener('click', closeSheet);
+  mask.addEventListener('click', closeSheet);
+
+  const sw = document.getElementById('swatches');
+  PALETTES.forEach((pal, i) => {
+    const b = document.createElement('button');
+    b.className = 'swatch' + (i === palIdx ? ' on' : '');
+    b.title = pal.name;
+    b.style.color = pal.main;
+    b.style.background = 'radial-gradient(circle at 32% 28%, ' + pal.cream + ', ' + pal.main + ' 58%, ' + pal.a + ')';
+    b.addEventListener('click', () => {
+      palIdx = i;
+      for (let k = 0; k < tree.length; k++){
+        const pt = tree[k];
+        if (pt.tone) pt.spr = toneSprite(pt.tone);
+      }
+      sw.querySelectorAll('.swatch').forEach((el, j) => el.classList.toggle('on', j === i));
+      toast(pal.name + '配色');
+    });
+    sw.appendChild(b);
+  });
+
+  document.querySelectorAll('#segQuality button').forEach(b => {
+    b.addEventListener('click', () => {
+      st.quality = parseInt(b.dataset.q, 10) || 0;
+      document.querySelectorAll('#segQuality button').forEach(x => x.classList.toggle('on', x === b));
+      buildTree();
+      buildPortrait();
+      toast('粒子数量：' + ['少', '中', '多'][st.quality]);
+    });
+  });
+
+  const ti = document.getElementById('textInput');
+  const doText = () => {
+    if (!ti.value.trim()) { toast('先写点什么吧'); ti.focus(); return; }
+    applyText(ti.value);
+    closeSheet();
+  };
+  document.getElementById('textApply').addEventListener('click', doText);
+  ti.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); doText(); } });
+
+  document.getElementById('btnPhoto2').addEventListener('click', () => {
+    closeSheet();
+    document.getElementById('facePick').click();
+  });
+  document.getElementById('btnExport').addEventListener('click', () => { closeSheet(); exportShot(); });
+  document.getElementById('btnReset').addEventListener('click', () => { closeSheet(); resetLook(); });
+}
+
 function toggleMute(){
   st.muted = !st.muted;
   if (master) master.gain.value = st.muted ? 0 : .92;
@@ -1847,6 +2071,25 @@ function bindPointer(){
   cvs.addEventListener('pointerup', end);
   cvs.addEventListener('pointercancel', end);
 
+  let pinchStart = null;
+  const touchDist = t => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
+  cvs.addEventListener('touchstart', e => {
+    if (e.touches.length === 2){
+      pinchStart = { d: touchDist(e.touches), z: st.zoomT };
+      st.drag = null;
+    }
+  }, { passive: true });
+  cvs.addEventListener('touchmove', e => {
+    if (pinchStart && e.touches.length === 2){
+      const d = touchDist(e.touches);
+      if (d > 0) st.zoomT = clamp(pinchStart.z * d / pinchStart.d, .62, 1.85);
+      e.preventDefault();
+    }
+  }, { passive: false });
+  cvs.addEventListener('touchend', e => {
+    if (e.touches.length < 2) pinchStart = null;
+  }, { passive: true });
+
   cvs.addEventListener('wheel', e => {
     e.preventDefault();
     st.zoomT = clamp(st.zoomT * (1 - e.deltaY * .0011), .62, 1.85);
@@ -1860,6 +2103,7 @@ async function boot(){
   } catch (e) {
     portraitImg = null;
   }
+  defaultPortraitImg = portraitImg;
   resize();
   bindPointer();
 
@@ -1871,15 +2115,12 @@ async function boot(){
   document.getElementById('btnMute').addEventListener('click', toggleMute);
   document.getElementById('btnReplay').addEventListener('click', replayIntro);
   const facePick = document.getElementById('facePick');
-  document.getElementById('btnFace').addEventListener('click', () => {
-    warmAudio();
-    facePick.click();
-  });
   facePick.addEventListener('change', e => {
     const f = e.target.files && e.target.files[0];
     if (f) applyPhoto(f);
     facePick.value = '';
   });
+  bindSheet();
 
   ['touchstart', 'touchend', 'pointerdown', 'mousedown', 'click'].forEach(evt => {
     window.addEventListener(evt, warmAudio, { passive: true });
