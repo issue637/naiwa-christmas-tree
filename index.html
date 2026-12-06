@@ -103,6 +103,14 @@
     opacity:0;pointer-events:none;transition:opacity .3s,transform .3s;
   }
   .toast.show{opacity:1;transform:translate(-50%,0)}
+  .banner.show{animation:bannerPop 1.7s cubic-bezier(.16,1,.3,1) forwards}
+  @keyframes bannerPop{
+    0%{opacity:0;transform:translate(-50%,-50%) scale(.35) rotate(-11deg)}
+    16%{opacity:1;transform:translate(-50%,-50%) scale(1.12) rotate(-4deg)}
+    24%{opacity:1;transform:translate(-50%,-50%) scale(.97) rotate(-4deg)}
+    58%{opacity:1;transform:translate(-50%,-50%) scale(1.02) rotate(-4deg)}
+    100%{opacity:0;transform:translate(-50%,-64%) scale(1) rotate(-4deg)}
+  }
   body.boom .scan{animation:boomScan .6s ease-out}
   body.boom .title h1{animation:titleFlash .6s ease-out}
   @keyframes boomScan{
@@ -1161,18 +1169,11 @@ function spawnGlyphs(){
   }
 }
 
-let bannerAnim = null;
 function showBanner(){
   bannerEl.textContent = pick(['哈哈哈哈哈', '啊哈哈哈哈哈', '哈哈哈哈哈哈', '奶蛙狂笑', '嘎嘎嘎嘎嘎', '哈哈哈哈嗝']);
-  if (bannerAnim && bannerAnim.playState === 'running' && bannerAnim.currentTime < 850) return;
-  if (bannerAnim) { try { bannerAnim.cancel(); } catch (e) {} }
-  bannerAnim = bannerEl.animate([
-    { opacity: 0, transform: 'translate(-50%,-50%) scale(.35) rotate(-11deg)', offset: 0 },
-    { opacity: 1, transform: 'translate(-50%,-50%) scale(1.12) rotate(-4deg)', offset: .16 },
-    { opacity: 1, transform: 'translate(-50%,-50%) scale(.97) rotate(-4deg)', offset: .24 },
-    { opacity: 1, transform: 'translate(-50%,-50%) scale(1.02) rotate(-4deg)', offset: .58 },
-    { opacity: 0, transform: 'translate(-50%,-64%) scale(1.0) rotate(-4deg)', offset: 1 },
-  ], { duration: 1600, easing: 'cubic-bezier(.16,1,.3,1)', fill: 'forwards' });
+  bannerEl.classList.remove('show');
+  void bannerEl.offsetWidth;
+  bannerEl.classList.add('show');
 }
 
 let toastTimer = 0;
